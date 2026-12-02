@@ -303,8 +303,8 @@ addEventListener('keydown',e=>{if(e.repeat)return;if(e.key==='i'||e.key==='I'){i
 // is a clearly labelled procedural placeholder until PEI LiDAR elevation tiles
 // are integrated; this is not represented as a photogrammetric 3D scan.
 // -----------------------------------------------------------------------------
-const PEI_CENTER={lat:46.10888,lon:-62.52277};
-const PEI_BOUNDS={south:46.1008,west:-62.5390,north:46.1170,east:-62.5060};
+const PEI_CENTER={lat:46.105333,lon:-62.533042}; // 998 Cambridge Road area
+const PEI_BOUNDS={south:46.0960,west:-62.5500,north:46.1160,east:-62.5160};
 const peiWorldWidth=(PEI_BOUNDS.east-PEI_BOUNDS.west)*111320*Math.cos(PEI_CENTER.lat*Math.PI/180);
 const peiWorldHeight=(PEI_BOUNDS.north-PEI_BOUNDS.south)*111320;
 let peiDemRaster=null,peiDemOffset=0,peiOrthoTexture=null,peiGroundMesh=null;
@@ -565,7 +565,13 @@ async function peiLoadOfficialBuildings(){
   polygons.forEach(poly=>{
    if(!poly||!poly[0]||poly[0].length<4){skipped++;return}
    const ring=poly[0].map(c=>peiXY(c[1],c[0]));
-   if(peiBuildBuilding(ring,feature.properties||{}))count++;else skipped++;
+   // Microsoft footprint data has no building tags. Identify the footprint at St Paul's
+   // by its published map position so it receives the church tower/steeple model.
+   const cx=poly[0].reduce((v,c)=>v+c[0]/poly[0].length,0);
+   const cy=poly[0].reduce((v,c)=>v+c[1]/poly[0].length,0);
+   const churchDistance=Math.hypot((cx+62.5336)*111320*Math.cos(46.1072*Math.PI/180),(cy-46.1072)*111320);
+   const tags=churchDistance<85?{...(feature.properties||{}),building:'church'}:(feature.properties||{});
+   if(peiBuildBuilding(ring,tags))count++;else skipped++;
   });
  });
  if(!count)throw new Error('Cached PEI building bundle contained no buildable footprints ('+skipped+' skipped)');
@@ -659,7 +665,6 @@ function peiBuildLocalWorld(){
  pond.rotation.x=-Math.PI/2;pond.position.set(330,peiHeightAt(330,260)+.08,260);PEI_SCENE.add(pond);
  // Clustered mixed woodland generated locally; no external land-cover service.
  peiAddTrees();peiTreesBuilt=true;
- peiLabel('STURGEON • KINGS COUNTY',0,-28);
  peiRoadsLoaded=true;peiBuildingsLoaded=true;peiNatureLoaded=true;
 }
 async function peiBuildOfficialWorld(){
@@ -667,7 +672,7 @@ async function peiBuildOfficialWorld(){
  peiAddGround();
  const [roads,nature,buildings]=await Promise.all([peiLoadOfficialRoads(),peiLoadNature(),peiLoadOfficialBuildings()]);
  peiAddTrees();peiTreesBuilt=true;peiRoadsLoaded=true;peiBuildingsLoaded=true;peiNatureLoaded=true;
- peiLabel('STURGEON • KINGS COUNTY',0,-28);peiBuilt=true;
+ peiBuilt=true;
  return {roads,nature,buildings};
 }
 async function startPEIWorld(){
@@ -686,7 +691,7 @@ async function startPEIWorld(){
   feed('STURGEON MAP FAILED: '+String(e.message||e).slice(0,100));peiLoading=false;return;
  }
  peiLoading=false;
- player.pos.set(0,peiHeightAt(0,-35)+1.65,-35);player.vy=0;player.yaw=0;player.pitch=0;player.lean=0;cam.far=1800;cam.position.copy(player.pos);cam.rotation.set(0,0,0);cam.updateProjectionMatrix();player.cl=null;player.alive=true;stam=100;activeHit=peiHit;
+ player.pos.set(0,peiHeightAt(0,-12)+1.65,-12); // Front yard of 998 Cambridge Road; church is north up Cambridge Road.player.vy=0;player.yaw=0;player.pitch=0;player.lean=0;cam.far=1800;cam.position.copy(player.pos);cam.rotation.set(0,0,0);cam.updateProjectionMatrix();player.cl=null;player.alive=true;stam=100;activeHit=peiHit;
  cam.fov=75;cam.updateProjectionMatrix();$('ti').textContent='STURGEON, PEI // OPEN WORLD';$('ob').textContent=peiDataStatus;$('wn').textContent='PEI REGION';$('fm').textContent='EXPLORATION';$('am').textContent='—';$('rs').textContent='';
  show(true);hud();
 }
